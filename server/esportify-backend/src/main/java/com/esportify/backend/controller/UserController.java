@@ -12,8 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.esportify.backend.dto.UserResponse;
 import com.esportify.backend.dto.UpdateProfileRequest;
+import com.esportify.backend.dto.ChangePasswordRequest;
 import com.esportify.backend.entity.User;
 import com.esportify.backend.repository.UserRepository;
+import com.esportify.backend.service.UserService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 public class UserController {
 
     private final UserRepository userRepository;
+    private final UserService userService;
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getMyProfile(
@@ -51,6 +54,20 @@ public class UserController {
         User updatedUser = userRepository.save(user);
 
         return ResponseEntity.ok(mapToResponse(updatedUser));
+    }
+
+    @PutMapping("/me/change-password")
+    public ResponseEntity<String> changePassword(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody ChangePasswordRequest request) {
+
+        userService.changePassword(
+                userDetails.getUsername(),
+                request.getCurrentPassword(),
+                request.getNewPassword()
+        );
+
+        return ResponseEntity.ok("Password changed successfully");
     }
 
     private UserResponse mapToResponse(User user) {
