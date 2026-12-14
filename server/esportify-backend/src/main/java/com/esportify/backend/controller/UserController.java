@@ -28,7 +28,7 @@ public class UserController {
     private final UserRepository userRepository;
     private final UserService userService;
 
-    @GetMapping("/me")
+    @GetMapping({"/me", "/profile"})
     public ResponseEntity<UserResponse> getMyProfile(
             @AuthenticationPrincipal UserDetails userDetails) {
 
@@ -39,7 +39,7 @@ public class UserController {
         return ResponseEntity.ok(mapToResponse(user));
     }
 
-    @PutMapping("/me")
+    @PutMapping({"/me", "/profile"})
     public ResponseEntity<UserResponse> updateMyProfile(
             @AuthenticationPrincipal UserDetails userDetails,
             @Valid @RequestBody UpdateProfileRequest request) {
