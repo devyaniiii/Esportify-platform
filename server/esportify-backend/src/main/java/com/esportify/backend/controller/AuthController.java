@@ -14,6 +14,11 @@ import com.esportify.backend.service.AuthService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.esportify.backend.security.JwtService;
+import com.esportify.backend.service.RevokedTokenService;
+import io.jsonwebtoken.JwtException;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -21,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
 
     private final AuthService authService;
+    private final JwtService jwtService;
+    private final RevokedTokenService revokedTokenService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(
@@ -38,5 +45,30 @@ public class AuthController {
         AuthResponse response = authService.login(request);
 
         return ResponseEntity.ok(response);
+    }
+    
+    @PostMapping("/logout")
+    public ResponseEntity<String> logout(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader) {
+
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Authorization token is required");
+        }
+
+        String token = authHeader.substring(7);
+
+        try {
+            revokedTokenService.revokeToken(
+                    token,
+                    jwtService.extractExpiration(token)
+            );
+
+            return ResponseEntity.ok("Logout successful");
+
+        } catch (JwtException | IllegalArgumentException exception) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Invalid or expired token");
+        }
     }
 }
