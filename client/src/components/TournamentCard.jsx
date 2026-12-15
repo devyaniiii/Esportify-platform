@@ -9,20 +9,34 @@ import {
 import { Link } from "react-router-dom";
 
 export default function TournamentCard({ tournament: t }) {
-    // Calculate available slots
-    const available = Math.max(0, t.slots - t.filled);
 
-    // Format tournament date
-    const date = new Date(
-        `${t.startDate} T00:00:00`
-    ).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-    });
+    const available = Math.max(
+        0,
+        Number(t.available ?? (t.slots - t.filled)) || 0
+    );
+
+    const format = t.format || t.mode || "Squad";
+
+    const map = t.map || t.maps?.join(" / ") || "Not specified";
+
+    const status = t.status || "Unknown";
+
+    const canBook =
+        available > 0 &&
+        status.toLowerCase() === "upcoming";
+
+    const parsedDate = new Date(`${t.startDate}T00:00:00`);
+
+    const date = Number.isNaN(parsedDate.getTime())
+        ? "Not scheduled"
+        : parsedDate.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+        });
 
     return (
         <article className="tournament-card">
-            {/* Tournament artwork */}
+
             <div className="tournament-art">
                 <div className="art-grid" />
 
@@ -36,24 +50,28 @@ export default function TournamentCard({ tournament: t }) {
                 />
 
                 <span className="art-game">
-                    {t.game}
+                    {t.game || "BGMI"}
                 </span>
 
                 <span className="art-index">
-                    {t.id.toUpperCase()}
+                    {String(t.id).toUpperCase()}
                 </span>
             </div>
 
-            {/* Tournament information */}
             <div className="tournament-card-body">
+
                 <div className="card-topline">
                     <span className="game-chip">
-                        {t.format}
+                        {format}
                     </span>
 
-                    <span className="status-pill status-open">
+                    <span className={
+                        canBook
+                            ? "status-pill status-open"
+                            : "status-pill"
+                    }>
                         <i />
-                        {t.status}
+                        {status}
                     </span>
                 </div>
 
@@ -67,8 +85,8 @@ export default function TournamentCard({ tournament: t }) {
                     {t.description}
                 </p>
 
-                {/* Tournament date, map, and available slots */}
                 <div className="tournament-mini-meta">
+
                     <span>
                         <CalendarDays size={14} />
                         {date}
@@ -76,22 +94,24 @@ export default function TournamentCard({ tournament: t }) {
 
                     <span>
                         <MapPin size={14} />
-                        {t.map}
+                        {map}
                     </span>
 
                     <span>
                         <Users size={14} />
                         {available} slots
                     </span>
+
                 </div>
 
-                {/* Prize pool and entry fee */}
                 <div className="tournament-prize-row">
+
                     <div>
                         <span>PRIZE POOL</span>
 
                         <strong>
-                            ₹{t.prize.toLocaleString("en-IN")}
+                            ₹{Number(t.prize ?? 0)
+                                .toLocaleString("en-IN")}
                         </strong>
                     </div>
 
@@ -99,15 +119,16 @@ export default function TournamentCard({ tournament: t }) {
                         <span>ENTRY</span>
 
                         <strong>
-                            {t.entryFee
-                                ? `₹${t.entryFee} `
+                            {Number(t.entryFee ?? 0) > 0
+                                ? `₹${t.entryFee}`
                                 : "FREE"}
                         </strong>
                     </div>
+
                 </div>
 
-                {/* Tournament actions */}
                 <div className="tournament-actions">
+
                     <Link
                         className="btn btn-secondary"
                         to={`/tournaments/${t.id}`}
@@ -116,22 +137,35 @@ export default function TournamentCard({ tournament: t }) {
                         <ArrowUpRight size={15} />
                     </Link>
 
-                    <Link
-                        className="btn btn-primary"
-                        to="/team-registration"
-                        state={{
-                            event: {
-                                title: t.title,
-                                type: "Tournament",
-                                date: t.startDate,
-                                time: t.time,
-                                fee: `₹${t.entryFee}`,
-                                left: available,
-                            },
-                        }}
-                    >
-                        Book now
-                    </Link>
+                    {canBook ? (
+                        <Link
+                            className="btn btn-primary"
+                            to="/team-registration"
+                            state={{
+                                event: {
+                                    id: t.id,
+                                    title: t.title,
+                                    type: "Tournament",
+                                    date: t.startDate,
+                                    time: t.time,
+                                    fee: `₹${t.entryFee ?? 0}`,
+                                    left: available,
+                                },
+                            }}
+                        >
+                            Book now
+                        </Link>
+                    ) : (
+                        <button
+                            className="btn btn-primary"
+                            disabled
+                        >
+                            {available === 0
+                                ? "Slots full"
+                                : "Registration closed"}
+                        </button>
+                    )}
+
                 </div>
             </div>
         </article>
