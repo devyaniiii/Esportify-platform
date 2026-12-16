@@ -9,3 +9,12 @@ target/
 .vscode/
 *.log
 .DS_Store
+ 
+node_modules/
+target/
+dist/
+.env
+.env.local
+*.zip
+*.dmp
+*.log
