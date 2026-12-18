@@ -31,7 +31,14 @@ public class EventsSecurityConfig {
         cors.setAllowedHeaders(List.of("Content-Type", "Authorization"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
-        http.securityMatcher("/api/scrims", "/api/scrims/**", "/api/tournaments", "/api/tournaments/**")
+        http.securityMatcher(
+        	    "/api/scrims",
+        	    "/api/scrims/**",
+        	    "/api/tournaments",
+        	    "/api/tournaments/**",
+        	    "/api/results",
+        	    "/api/results/**"
+        	)
             .cors(c -> c.configurationSource(source)).csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationManager(auth -> {
