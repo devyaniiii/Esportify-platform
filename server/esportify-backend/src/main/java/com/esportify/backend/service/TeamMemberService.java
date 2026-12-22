@@ -21,18 +21,14 @@ public class TeamMemberService {
 
     private final TeamMemberRepository memberRepository;
     private final TeamRepository teamRepository;
+    private final TeamAccessService teamAccessService;
 
     // 1. Find Team
     private Team getTeam(Long teamId) {
 
-        return teamRepository.findById(teamId)
-                .orElseThrow(() ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Team not found"
-                    )
-                );
+        return teamAccessService.getOwnedTeam(teamId);
     }
+    
 
     // 2. Check Active Team
     private Team getActiveTeam(Long teamId) {

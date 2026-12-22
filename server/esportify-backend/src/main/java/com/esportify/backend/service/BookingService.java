@@ -5,7 +5,6 @@ import com.esportify.backend.dto.BookingResponse;
 import com.esportify.backend.entity.Booking;
 import com.esportify.backend.entity.Team;
 import com.esportify.backend.repository.BookingRepository;
-import com.esportify.backend.repository.TeamRepository;
 import com.esportify.backend.repository.ScrimRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -23,7 +22,7 @@ import java.util.List;
 public class BookingService {
 
     private final BookingRepository bookingRepository;
-    private final TeamRepository teamRepository;
+    private final TeamAccessService teamAccessService;
     private final ScrimRepository scrimRepository;
     private final ScrimService scrimService;
 
@@ -34,11 +33,7 @@ public class BookingService {
         Long teamId = request.getTeamId();
         Long scrimId = request.getScrimId();
 
-        Team team = teamRepository.findById(teamId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Team not found"
-                ));
+        Team team = teamAccessService.getOwnedTeam(teamId);
 
         if (!"ACTIVE".equalsIgnoreCase(team.getStatus())) {
             throw new ResponseStatusException(
@@ -99,13 +94,8 @@ public class BookingService {
     @Transactional(readOnly = true)
     public List<BookingResponse> getTeamBookings(Long teamId) {
 
-        if (!teamRepository.existsById(teamId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Team not found"
-            );
-        }
-
+    	teamAccessService.getOwnedTeam(teamId);
+    	
         return bookingRepository
                 .findByTeamIdOrderByBookedAtDesc(teamId)
                 .stream()
@@ -164,14 +154,23 @@ public class BookingService {
                 ));
     }
 
-    // Helper: find booking
+ // Helper: find booking
     private Booking findBooking(Long bookingId) {
 
-        return bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new ResponseStatusException(
+        Booking booking = bookingRepository
+                .findById(bookingId)
+                .orElseThrow(() ->
+                    new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Booking not found"
-                ));
+                    )
+                );
+
+        teamAccessService.getOwnedTeam(
+                booking.getTeamId()
+        );
+
+        return booking;
     }
 
     // Helper: convert entity to response DTO

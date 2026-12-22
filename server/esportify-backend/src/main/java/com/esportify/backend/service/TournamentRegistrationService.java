@@ -4,7 +4,6 @@ import com.esportify.backend.dto.TournamentRegistrationRequest;
 import com.esportify.backend.dto.TournamentRegistrationResponse;
 import com.esportify.backend.entity.Team;
 import com.esportify.backend.entity.TournamentRegistration;
-import com.esportify.backend.repository.TeamRepository;
 import com.esportify.backend.repository.TournamentRepository;
 import com.esportify.backend.repository.TournamentRegistrationRepository;
 
@@ -24,7 +23,7 @@ public class TournamentRegistrationService {
 
     private final TournamentRegistrationRepository registrationRepository;
     private final TournamentRepository tournamentRepository;
-    private final TeamRepository teamRepository;
+    private final TeamAccessService teamAccessService;
     private final TournamentService tournamentService;
 
     // 1. Register team for tournament
@@ -35,11 +34,7 @@ public class TournamentRegistrationService {
         Long teamId = request.getTeamId();
         Long tournamentId = request.getTournamentId();
 
-        Team team = teamRepository.findById(teamId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Team not found"
-                ));
+        Team team = teamAccessService.getOwnedTeam(teamId);
 
         if (!"ACTIVE".equalsIgnoreCase(team.getStatus())) {
             throw new ResponseStatusException(
@@ -104,12 +99,7 @@ public class TournamentRegistrationService {
     public List<TournamentRegistrationResponse>
             getTeamRegistrations(Long teamId) {
 
-        if (!teamRepository.existsById(teamId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Team not found"
-            );
-        }
+    	teamAccessService.getOwnedTeam(teamId);
 
         return registrationRepository
                 .findByTeamIdOrderByRegisteredAtDesc(teamId)
@@ -174,11 +164,21 @@ public class TournamentRegistrationService {
     private TournamentRegistration findRegistration(
             Long registrationId) {
 
-        return registrationRepository.findById(registrationId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Registration not found"
-                ));
+        TournamentRegistration registration =
+                registrationRepository
+                    .findById(registrationId)
+                    .orElseThrow(() ->
+                        new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Registration not found"
+                        )
+                    );
+
+        teamAccessService.getOwnedTeam(
+                registration.getTeamId()
+        );
+
+        return registration;
     }
 
     // Helper: Convert entity to response DTO

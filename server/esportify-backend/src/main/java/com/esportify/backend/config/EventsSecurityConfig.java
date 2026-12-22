@@ -19,6 +19,7 @@ import java.security.MessageDigest;
 import java.util.List;
 
 @Configuration
+@org.springframework.context.annotation.Profile("local-test")
 public class EventsSecurityConfig {
     @Bean @Order(1)
     SecurityFilterChain eventsSecurityFilterChain(HttpSecurity http,

@@ -25,6 +25,13 @@ public class Team {
     )
     @Column(name = "TEAM_ID")
     private Long teamId;
+    
+    @Column(
+    	    name = "OWNER_USER_ID",
+    	    nullable = false,
+    	    updatable = false
+    	)
+    	private Long ownerUserId;
 
     @Column(name = "TEAM_NAME", nullable = false, length = 100)
     private String teamName;
