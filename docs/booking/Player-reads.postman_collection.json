@@ -1,0 +1,233 @@
+{
+  "info": {
+    "name": "Esportify player read checks",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Profile",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/users/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"object\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My teams",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/teams",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Members",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/teams/{{teamId}}/members",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scrims",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/scrims",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tournaments",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/tournaments",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking history",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/bookings/team/{{teamId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registration history",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/tournament-registrations/team/{{teamId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Team results",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/results/team/{{teamId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tournament standings",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8081/api/results/tournament/{{tournamentId}}/leaderboard",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON shape\", () => pm.expect(pm.response.json()).to.be.a(\"array\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

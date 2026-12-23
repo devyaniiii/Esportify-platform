@@ -1,5 +1,4 @@
-
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
     ArrowDownRight,
     Crosshair,
@@ -7,7 +6,7 @@ import {
     Swords,
 } from "lucide-react";
 
-import { scrims } from "../data/events.js";
+import { getAllScrims } from "../services/scrimService.js";
 import EventFilters from "../components/EventFilters.jsx";
 import ScrimCard from "../components/Scrimcard.jsx";
 
@@ -16,11 +15,43 @@ export default function Scrims() {
     // STATE
     // =========================
 
+    const [scrims, setScrims] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
     const [search, setSearch] = useState("");
     const [mode, setMode] = useState("All");
     const [map, setMap] = useState("All");
     const [maxFee, setMaxFee] = useState("All");
     const [sort, setSort] = useState("date");
+
+    // =========================
+    // FETCH SCRIMS FROM BACKEND
+    // =========================
+
+    useEffect(() => {
+        let active = true;
+
+        const fetchScrims = async () => {
+            try {
+                const response = await getAllScrims();
+                if (!Array.isArray(response.data)) {
+                    throw new Error("Unexpected scrims response");
+                }
+                if (active) setScrims(response.data);
+            } catch (err) {
+                if (active) {
+                    console.error("Failed to fetch scrims:", err);
+                    setError("Unable to load scrims. Check that the backend is running and refresh the page.");
+                }
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
+
+        fetchScrims();
+        return () => { active = false; };
+    }, []);
 
     // =========================
     // FILTER AND SORT SCRIMS
@@ -72,7 +103,7 @@ export default function Scrims() {
 
                 return new Date(a.date) - new Date(b.date);
             });
-    }, [search, mode, map, maxFee, sort]);
+    }, [scrims, search, mode, map, maxFee, sort]);
 
     // =========================
     // RESET FILTERS
@@ -115,7 +146,7 @@ export default function Scrims() {
                             <strong>
                                 {String(scrims.length).padStart(2, "0")}
                             </strong>
-                            <span>Sample scrims</span>
+                            <span>Listed scrims</span>
                         </div>
 
                         <div>
@@ -172,7 +203,7 @@ export default function Scrims() {
                         </div>
 
                         <span className="sample-badge">
-                            SAMPLE EVENTS
+                            SCRIM EVENTS
                         </span>
                     </div>
 
@@ -204,7 +235,23 @@ export default function Scrims() {
 
                     {/* Scrim Cards */}
                     <div className="scrim-grid">
-                        {filtered.length > 0 ? (
+                        {loading ? (
+                            <div className="empty-state" role="status">
+                                <h3>Loading scrims...</h3>
+                                <p>Fetching events from the server.</p>
+                            </div>
+                        ) : error ? (
+                            <div className="empty-state" role="alert">
+                                <h3>Unable to load scrims</h3>
+                                <p>{error}</p>
+                                <button
+                                    className="btn btn-secondary"
+                                    onClick={() => window.location.reload()}
+                                >
+                                    Try again
+                                </button>
+                            </div>
+                        ) : filtered.length > 0 ? (
                             filtered.map((scrim) => (
                                 <ScrimCard
                                     key={scrim.id}

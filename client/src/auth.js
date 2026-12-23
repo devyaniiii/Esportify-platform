@@ -2,7 +2,6 @@
 // TODO: replace every function here with calls to the Spring Boot API.
 
 const USERS_KEY = "esportify_users";
-const PLAYER_KEY = "esportify_current";
 const ADMIN_KEY = "esportify_admin_session";
 
 // Admins can't sign up from the website. Until the backend exists, this one
@@ -26,26 +25,10 @@ export const saveUsers = (users) =>
 
 /* ---------------- Player ---------------- */
 
-export const getCurrentPlayer = () => {
-  const email =
-    sessionStorage.getItem(PLAYER_KEY) || localStorage.getItem(PLAYER_KEY);
-  if (!email) return null;
-  return (
-    readUsers().find((u) => u.email === email && u.accountType !== "admin") ||
-    null
-  );
-};
-
-export const startPlayerSession = (email, remember = false) => {
-  localStorage.removeItem(PLAYER_KEY);
-  sessionStorage.removeItem(PLAYER_KEY);
-  (remember ? localStorage : sessionStorage).setItem(PLAYER_KEY, email);
-};
-
-export const logoutPlayer = () => {
-  localStorage.removeItem(PLAYER_KEY);
-  sessionStorage.removeItem(PLAYER_KEY);
-};
+export {
+  getCurrentPlayer,
+  logoutPlayer
+} from "./services/playerSession.js";
 
 /* ---------------- Admin ---------------- */
 

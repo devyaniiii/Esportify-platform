@@ -1,27 +1,68 @@
-
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Search, Trophy } from "lucide-react";
 
-import { tournaments } from "../data/events.js";
+import { getAllTournaments } from "../services/tournamentService.js";
 import TournamentCard from "../components/TournamentCard.jsx";
 
 export default function Tournaments() {
+    const [tournaments, setTournaments] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [reload, setReload] = useState(0);
+
     const [search, setSearch] = useState("");
     const [format, setFormat] = useState("All");
     const [sort, setSort] = useState("date");
+
+    // Fetch real tournaments from Spring Boot.
+    useEffect(() => {
+        let active = true;
+        setLoading(true);
+        setError("");
+
+        getAllTournaments()
+            .then(({ data }) => {
+                if (!Array.isArray(data)) {
+                    throw new Error("Expected an array of tournaments");
+                }
+
+                const events = data.map((t) => ({
+                    ...t,
+                    format: t.format || [t.mode, t.perspective].filter(Boolean).join(" "),
+                    map: t.map || (Array.isArray(t.maps) ? t.maps.join(", ") : ""),
+                    entryFee: Number(t.entryFee ?? t.fee ?? 0),
+                    prize: Number(t.prize ?? 0),
+                }));
+
+                if (active) setTournaments(events);
+            })
+            .catch((err) => {
+                if (active) {
+                    console.error("Failed to load tournaments:", err);
+                    setTournaments([]);
+                    setError("Unable to load tournaments. Check that the Spring Boot backend is running.");
+                }
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        return () => { active = false; };
+    }, [reload]);
 
     const filtered = useMemo(() => {
         const q = search.toLowerCase().trim();
 
         return tournaments
             .filter((t) => {
-                const matchesSearch = [t.title, t.organizer, t.map, t.format]
+                const matchesSearch = [t.title, t.organizer, t.map, t.format,
+                ...(Array.isArray(t.maps) ? t.maps : [])]
                     .join(" ")
                     .toLowerCase()
                     .includes(q);
 
                 const matchesFormat =
-                    format === "All" || t.format.startsWith(format);
+                    format === "All" || t.format.toLowerCase().startsWith(format.toLowerCase());
 
                 return matchesSearch && matchesFormat;
             })
@@ -31,7 +72,13 @@ export default function Tournaments() {
 
                 return new Date(a.startDate) - new Date(b.startDate);
             });
-    }, [search, format, sort]);
+    }, [tournaments, search, format, sort]);
+
+    const topPrize = tournaments.reduce((max, t) => Math.max(max, t.prize), 0);
+    const openRegistration = tournaments.some((t) =>
+        String(t.status ?? "").toLowerCase() === "upcoming" &&
+        Number(t.available ?? (Number(t.slots ?? 0) - Number(t.filled ?? 0))) > 0
+    );
 
     return (
         <main>
@@ -54,18 +101,18 @@ export default function Tournaments() {
 
                     <div className="hero-stats">
                         <div>
-                            <strong>04</strong>
-                            <span>Sample tournaments</span>
+                            <strong>{loading || error ? "—" : String(tournaments.length).padStart(2, "0")}</strong>
+                            <span>Total tournaments</span>
                         </div>
 
                         <div>
-                            <strong>₹25K</strong>
+                            <strong>{loading || error ? "—" : `₹${topPrize.toLocaleString("en-IN")}`}</strong>
                             <span>Top prize pool</span>
                         </div>
 
                         <div>
-                            <strong>OPEN</strong>
-                            <span>Registration demo</span>
+                            <strong>{loading || error ? "—" : openRegistration ? "OPEN" : "—"}</strong>
+                            <span>Upcoming events with slots</span>
                         </div>
                     </div>
                 </div>
@@ -77,7 +124,7 @@ export default function Tournaments() {
                     <div className="section-heading">
                         <div>
                             <span className="section-eyebrow">
-                                UPCOMING COMPETITIONS
+                                TOURNAMENT COMPETITIONS
                             </span>
 
                             <h2>
@@ -94,7 +141,7 @@ export default function Tournaments() {
                         </div>
 
                         <span className="sample-badge">
-                            REGISTRATION DEMO
+                            {loading ? "LOADING EVENTS" : error ? "API UNAVAILABLE" : "DATABASE EVENTS"}
                         </span>
                     </div>
 
@@ -141,8 +188,9 @@ export default function Tournaments() {
                     {/* Search results information */}
                     <div className="results-line">
                         <span>
-                            <strong>{filtered.length}</strong> tournaments
-                            found
+                            {loading ? "Loading tournaments..." : error ? "Tournaments unavailable" : (
+                                <><strong>{filtered.length}</strong> tournaments found</>
+                            )}
                         </span>
 
                         <span>
@@ -153,7 +201,22 @@ export default function Tournaments() {
 
                     {/* Tournament cards */}
                     <div className="tournament-grid">
-                        {filtered.length > 0 ? (
+                        {loading ? (
+                            <div className="empty-state" role="status">
+                                <Trophy size={28} />
+                                <h3>Loading tournaments...</h3>
+                                <p>Fetching tournament details from the server.</p>
+                            </div>
+                        ) : error ? (
+                            <div className="empty-state" role="alert">
+                                <Trophy size={28} />
+                                <h3>Unable to load tournaments</h3>
+                                <p>{error}</p>
+                                <button className="btn btn-secondary" onClick={() => setReload((n) => n + 1)}>
+                                    Try again
+                                </button>
+                            </div>
+                        ) : filtered.length > 0 ? (
                             filtered.map((t) => (
                                 <TournamentCard
                                     key={t.id}

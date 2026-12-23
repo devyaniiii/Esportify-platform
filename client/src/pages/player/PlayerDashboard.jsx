@@ -1,83 +1,106 @@
-import { Link, useNavigate } from "react-router-dom";
+import { receiptUrl } from "../../services/bookingFlow.js";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getCurrentPlayer, logoutPlayer } from "../../auth.js";
-import { scrims, tournaments } from "../../data/events.js";
+import { loadStats } from "../../services/playerStats.js";
+import Standings from "./Standings.jsx";
 import "../../styles/auth.css";
 import "../../styles/portal.css";
+import "../../styles/playerStats.css";
 
-const quickLinks = [
-  { to: "/scrims", title: "Browse scrims", text: "Find a custom room and book a slot." },
-  { to: "/tournaments", title: "Tournaments", text: "See prize pools and register your squad." },
-  { to: "/team-registration", title: "Register a team", text: "Add your squad for a scrim or tournament." },
-  { to: "/my-bookings", title: "My bookings", text: "Check or cancel your booked slots." },
-  { to: "/profile", title: "My profile", text: "Update your BGMI ID, phone and city." },
+
+const links = [
+  ["/my-teams","My teams","Manage players and captains."],
+  ["/team-registration","Book a slot","Choose a team and event."],
+  ["/my-bookings","My bookings","Review or cancel reservations."],
+  ["/scrims","Scrims","Browse custom rooms."],
+  ["/tournaments","Tournaments","View dates and prizes."],
+  ["/profile","My profile","Edit your contact details."]
 ];
 
-const formatDate = (iso) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-
-// Page for logged-in players. Protected by <RequireAuth role="player"> in App.jsx.
-function PlayerDashboard() {
-  const navigate = useNavigate();
-  const user = getCurrentPlayer();
-
-  const bookings = JSON.parse(localStorage.getItem(`esportify_bookings_${user.email}`) || "[]");
-  const upcoming = bookings.filter((b) => b.status === "Confirmed" || b.status === "Pending");
-
-  const logout = () => {
-    logoutPlayer();
-    navigate("/");
-  };
-
-  return (
-    <div className="dash-page">
-      <div className="dash-container">
-        <header className="dash-header">
-          <div>
-            <span className="portal-badge">Player dashboard</span>
-            <h1 className="dash-title">Welcome back, {user.username}</h1>
-            <p className="dash-subtitle">Your scrims, tournaments and squad in one place.</p>
-          </div>
-          <div className="dash-actions dash-actions-top">
-            <Link to="/" className="dash-btn dash-btn-ghost">Home</Link>
-            <button type="button" className="dash-btn dash-btn-danger" onClick={logout}>Log out</button>
-          </div>
-        </header>
-
-        <div className="portal-stats">
-          <div className="portal-stat"><strong>{bookings.length}</strong><span>Total bookings</span></div>
-          <div className="portal-stat"><strong>{upcoming.length}</strong><span>Upcoming</span></div>
-          <div className="portal-stat"><strong>{scrims.length}</strong><span>Scrims open</span></div>
-          <div className="portal-stat"><strong>{tournaments.length}</strong><span>Tournaments</span></div>
-        </div>
-
-        <h2 className="portal-heading">Quick actions</h2>
-        <div className="portal-links">
-          {quickLinks.map((l) => (
-            <Link to={l.to} key={l.to} className="portal-link-card">
-              <strong>{l.title}</strong>
-              <span>{l.text}</span>
-            </Link>
-          ))}
-        </div>
-
-        <h2 className="portal-heading">Upcoming scrims</h2>
-        <div className="dash-list">
-          {scrims.slice(0, 3).map((s) => (
-            <article className="dash-card portal-row" key={s.id}>
-              <div>
-                <h3 className="booking-title">{s.title}</h3>
-                <p className="dash-muted">
-                  {s.mode} · {s.map} · {formatDate(s.date)}, {s.time} · ₹{s.fee}
-                </p>
-              </div>
-              <span className="dash-badge dash-badge-orange">{s.slots - s.filled} slots left</span>
-              <Link to="/scrims" className="dash-btn dash-btn-small">View</Link>
-            </article>
-          ))}
-        </div>
-      </div>
+function Overview({ data }) {
+  const open = [...data.scrims, ...data.tournaments];
+  const counts = [
+    [data.total,"Total bookings"],
+    [data.upcoming,"Upcoming bookings"],
+    [data.cancelled,"Cancelled bookings"],
+    [data.history.filter(b=>b.kind==="scrim" && b.status==="CONFIRMED").length,"Confirmed scrims"],
+    [data.history.filter(b=>b.kind==="tournament" && b.status==="REGISTERED").length,"Active registrations"],
+    [data.scrims.length,"Open scrims"],
+    [data.tournaments.length,"Open tournaments"]
+  ];
+  const recent = [...data.history].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
+  return <>
+    <div className="ep-counts">
+      {counts.map(([value,label]) =>
+        <div className="portal-stat" key={label}><strong>{value}</strong><span>{label}</span></div>)}
     </div>
-  );
+    <p className="dash-muted">Total bookings include tournament registrations and cancelled entries.</p>
+    <div className="ep-bookings-heading">
+      <h2 className="portal-heading">Recent bookings</h2>
+      <Link to="/my-bookings">View all bookings →</Link>
+    </div>
+    {recent.length ? <div className="ep-table" tabIndex={0} role="region" aria-label="Recent bookings">
+      <table><thead><tr>
+        {["Booking","Event","Team","Booked on","Status","Details"].map(h=><th key={h} scope="col">{h}</th>)}
+      </tr></thead>
+      <tbody>{recent.map(b=><tr key={b.key}>
+        <td>{b.kind==="scrim"?"Scrim":"Tournament"} #{b.id}</td>
+        <td>{b.title}</td><td>{b.team}</td>
+        <td>{b.date ? b.date.slice(0,10) : "—"}</td>
+        <td><span className={b.status==="CANCELLED"?"ep-cancel":"ep-current"}>{b.status}</span></td>
+        <td><Link to={receiptUrl(b.kind,b.id)}>View details</Link></td>
+      </tr>)}</tbody></table>
+    </div> : <p>No bookings yet. <Link to="/team-registration">Book a slot</Link></p>}
+    <h2 className="portal-heading">Quick actions</h2>
+    <div className="portal-links">{links.map(([to,title,text]) =>
+      <Link key={to} to={to} className="portal-link-card"><strong>{title}</strong><span>{text}</span></Link>)}</div>
+    <h2 className="portal-heading">Open events</h2>
+    {!open.length && <p>No open events right now.</p>}
+    <div className="dash-list">{open.map(e =>
+      <article key={e.key} className="dash-card portal-row">
+        <div><small>{e.kind === "scrim" ? "Scrim" : "Tournament"} #{e.id}</small>
+          <h3 className="booking-title">{e.title}</h3>
+          <p className="dash-muted">{e.date} · {e.time} IST · {e.mode} · {e.fee}</p></div>
+        <span className="dash-badge dash-badge-orange">{e.left} slots left</span>
+        <Link className="dash-btn dash-btn-small" to="/team-registration" state={{event:{type:e.kind,id:e.id}}}>
+          {e.kind === "scrim" ? "Book now" : "Register now"}
+        </Link>
+      </article>)}</div>
+  </>;
 }
 
-export default PlayerDashboard;
+function Content({board}) {
+  const [data,setData] = useState(null);
+  const [failed,setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    loadStats().then(d => {if (current) setData(d);}).catch(() => {if (current) setFailed(true);});
+    return () => {current = false;};
+  },[]);
+  if (failed) return <p role="alert">Could not load team and event data. Check the backend and select Refresh.</p>;
+  if (!data) return <p role="status">Loading player data…</p>;
+  return board ? <Standings data={data}/> : <Overview data={data}/>;
+}
+
+export default function PlayerDashboard() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [revision,setRevision] = useState(0);
+  const board = params.get("view") === "results";
+  const user = getCurrentPlayer();
+  return <main className="dash-page ep-stats"><div className="dash-container">
+    <header className="dash-header">
+      <div><span className="portal-badge">Player dashboard</span>
+        <h1 className="dash-title">{board ? "Match results" : "Welcome back, " + (user?.username || "player")}</h1></div>
+      <div className="dash-actions">
+        <Link to="/" className="dash-btn dash-btn-ghost">Home</Link>
+        <Link to="/my-teams" className="dash-btn dash-btn-ghost">My Teams</Link>
+        <Link to={board ? "/player/dashboard" : "/player/dashboard?view=results"} className="dash-btn">{board ? "Dashboard" : "Leaderboard"}</Link>
+        <button className="dash-btn dash-btn-ghost" onClick={() => setRevision(n=>n+1)}>Refresh</button>
+        <button className="dash-btn dash-btn-danger" onClick={() => { logoutPlayer(); navigate("/",{replace:true}); }}>Log out</button>
+      </div>
+    </header>
+    <Content key={revision} board={board}/>
+  </div></main>;
+}

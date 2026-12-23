@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthShell from "../../components/AuthShell.jsx";
 import LobbyList from "../../components/LobbyList.jsx";
-import { readUsers, saveUsers, startPlayerSession } from "../../auth.js";
+import { authenticate } from "../../services/playerSession.js";
 
-const initialForm = { username: "", bgmiId: "", email: "", password: "", confirmPassword: "" };
+const initialForm = { username: "", fullName: "", email: "", password: "", confirmPassword: "" };
 
 // 0 to 4 based on length, mixed case, numbers and symbols
 const passwordScore = (pw) => {
@@ -44,60 +44,39 @@ function PlayerRegister() {
 
   const validate = () => {
     const newErrors = {};
-    if (!form.username.trim()) newErrors.username = "Enter your in-game name";
-    if (!/^\d{8,12}$/.test(form.bgmiId)) newErrors.bgmiId = "Enter your BGMI ID (8 to 12 digits)";
+    if (form.username.trim().length < 3 || form.username.trim().length > 50) newErrors.username = "Use 3 to 50 characters";
+    if (!form.fullName.trim() || form.fullName.trim().length > 100) newErrors.fullName = "Enter your full name (up to 100 characters)";
     if (!/^\S+@\S+\.\S+$/.test(form.email)) newErrors.email = "Enter a valid email, like you@example.com";
     if (passwordError(form.password)) newErrors.password = passwordError(form.password);
     if (form.confirmPassword !== form.password) newErrors.confirmPassword = "Passwords do not match";
     return newErrors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = validate();
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
     setLoading(true);
-    // Demo account saved in this browser. Passwords are stored in plain text here
-    // ONLY because there is no backend yet.
-    // TODO: replace with POST /api/auth/register once the Spring Boot backend is ready.
-    setTimeout(() => {
-      const users = readUsers();
+    try {
       const email = form.email.trim().toLowerCase();
+      await authenticate("register", { username: form.username.trim(), fullName: form.fullName.trim(), email, password: form.password });
 
-      if (users.some((u) => u.email === email)) {
-        setErrors({ email: "An account with this email already exists. Log in instead." });
-        setLoading(false);
-        return;
-      }
-
-      saveUsers([
-        ...users,
-        {
-          username: form.username.trim(),
-          bgmiId: form.bgmiId,
-          email,
-          password: form.password,
-          accountType: "player",
-          phone: "",
-          city: "",
-          role: "",
-          joinedAt: new Date().toISOString(),
-        },
-      ]);
-      startPlayerSession(email, true);
-
-      // Return players to the booking flow they requested before registering.
-      const returnTo = location.state?.from;
-      const event = location.state?.event;
-      if (returnTo) {
-        navigate(returnTo, { replace: true, state: event ? { event } : undefined });
-      } else {
-        navigate("/player/dashboard");
-      }
-    }, 700);
+      const { from, event } = location.state || {};
+      const destination = /^\/(?![\/\\])/.test(from || "") ? from : "/player/dashboard";
+      navigate(destination, { replace: true, state: event ? { event } : undefined });
+    } catch (error) {
+      const status = error.response?.status;
+      setErrors({ email: status === 401 ? "Check your email and password." :
+        status === 409 ? "Username or email already in use." :
+        status === 400 ? "Check your account details." :
+        "Could not complete sign-in. Check the API response and your player account." });
+    } finally {
+      setLoading(false);
+    }
   };
+
 
   const score = passwordScore(form.password);
 
@@ -147,7 +126,7 @@ function PlayerRegister() {
 
       <form onSubmit={handleSubmit} noValidate>
         {field("username", "In-game name", "text", "Your BGMI name", "nickname")}
-        {field("bgmiId", "BGMI ID", "text", "e.g. 5123456789", "off")}
+        {field("fullName", "Full name", "text", "Your full name", "name")}
         {field("email", "Email", "email", "you@example.com", "email")}
         {field("password", "Password", "password", "Example: Esport@2026", "new-password")}
         {field("confirmPassword", "Confirm password", "password", "Re-enter your password", "new-password")}
@@ -159,7 +138,7 @@ function PlayerRegister() {
       </form>
 
       <p className="auth-switch">
-        Already have an account? <Link to="/player/login">Log in</Link>
+        Already have an account? <Link state={location.state} to="/player/login">Log in</Link>
       </p>
     </AuthShell>
   );
