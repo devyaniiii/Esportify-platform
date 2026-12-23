@@ -1,3 +1,4 @@
+import EventShortcut from "./pages/EventShortcut.jsx";
 
 import React from "react";
 import {
@@ -37,6 +38,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
 import MyBookings from "./pages/MyBookings.jsx";
+import MyTeams from "./pages/MyTeams.jsx";
 import TeamRegistration from "./pages/TeamRegistration.jsx";
 import BookingConfirmation from "./pages/BookingConfirmation.jsx";
 import ForgotPassword from "./pages/ForgotPassword.jsx";
@@ -168,6 +170,14 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/my-bookings" element={<MyBookings />} />
+        <Route
+          path="/my-teams"
+          element={
+            <RequireAuth role="player">
+              <MyTeams />
+            </RequireAuth>
+          }
+        />
         <Route path="/team-registration" element={<TeamRegistration />} />
         <Route
           path="/booking-confirmation"
@@ -188,8 +198,8 @@ function App() {
 
         {/* Scrims and tournaments share the navigation and footer */}
         <Route element={<SiteLayout />}>
-          <Route path="/scrims" element={<Scrims />} />
-          <Route path="/tournaments" element={<Tournaments />} />
+          <Route path="/scrims" element={<><EventShortcut kind="scrim" key="scrim" /><Scrims /></>} />
+          <Route path="/tournaments" element={<><EventShortcut kind="tournament" key="tournament" /><Tournaments /></>} />
           <Route
             path="/tournaments/:id"
             element={<TournamentDetails />}

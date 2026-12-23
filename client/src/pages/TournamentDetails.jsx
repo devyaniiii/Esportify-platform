@@ -394,7 +394,7 @@ export default function TournamentDetails() {
 
             <ShieldCheck size={14} />
 
-            Demo registration. No payment is collected.
+            No payment is collected on this page.
 
           </p>
 

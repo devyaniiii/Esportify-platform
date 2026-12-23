@@ -1,15 +1,16 @@
-import { useState } from "react";
+import { loadStats } from "../services/playerStats.js";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { getCurrentPlayer, logoutPlayer, readUsers, saveUsers } from "../auth.js";
+import { getCurrentPlayer, logoutPlayer } from "../auth.js";
 import "../styles/auth.css";
+import { updateProfile } from "../services/playerSession.js";
 
 const rows = [
   ["In-game name", "username", "text"],
-  ["BGMI ID", "bgmiId", "text"],
+  ["Full name", "fullName", "text"],
   ["Email", "email", "email"],
   ["Phone", "phone", "tel"],
-  ["City", "city", "text"],
-  ["Preferred role", "role", "text"],
+
 ];
 
 function Profile() {
@@ -20,11 +21,18 @@ function Profile() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
 
-  // Not logged in: send the visitor to the login page.
+  const [stats, setStats] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const email = user?.email;
+  useEffect(() => {
+    if (!email) return;
+    let current = true;
+    loadStats().then(data => {
+      if (current) setStats(data);
+    }).catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [email]);
   if (!user) return <Navigate to="/player/login" replace />;
-
-  const bookings = JSON.parse(localStorage.getItem(`esportify_bookings_${user.email}`) || "[]");
-  const active = bookings.filter((b) => b.status === "Confirmed" || b.status === "Pending").length;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -39,21 +47,19 @@ function Profile() {
     setEditing(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    const newErrors = {};
-    if (!draft.username.trim()) newErrors.username = "Enter your in-game name";
-    if (!/^\d{8,12}$/.test(draft.bgmiId)) newErrors.bgmiId = "BGMI ID must be 8 to 12 digits";
-    if (draft.phone && !/^\d{10}$/.test(draft.phone)) newErrors.phone = "Enter a 10-digit phone number";
-    setErrors(newErrors);
-    if (Object.keys(newErrors).length > 0) return;
-
-    // TODO: send PUT /api/users/me to the backend here
-    const updated = { ...user, ...draft, username: draft.username.trim() };
-    saveUsers(readUsers().map((u) => (u.email === user.email ? updated : u)));
-    setUser(updated);
-    setEditing(false);
-    setMessage("Profile saved.");
+    const fullName = draft.fullName?.trim();
+    if (!fullName || fullName.length > 100) return setErrors({ fullName: "Enter a full name up to 100 characters" });
+    if (draft.phone && !/^\d{10}$/.test(draft.phone)) return setErrors({ phone: "Enter a 10-digit phone number" });
+    setMessage("");
+    try {
+      setUser(await updateProfile(fullName, draft.phone || null));
+      setEditing(false);
+      setMessage("Profile saved.");
+    } catch {
+      setErrors({ fullName: "Profile could not be saved. Check your details and try again." });
+    }
   };
 
   const logout = () => {
@@ -82,13 +88,14 @@ function Profile() {
           <aside className="dash-card dash-avatar-card">
             <div className="dash-avatar">{user.username.charAt(0).toUpperCase()}</div>
             <h2 className="dash-name">{user.username}</h2>
-            <p className="dash-muted">BGMI ID {user.bgmiId}</p>
+            <p className="dash-muted">{user.fullName}</p>
             <span className="dash-badge dash-badge-orange">Player</span>
 
             <div className="dash-stats">
-              <div className="dash-stat"><strong>{bookings.length}</strong><span>Bookings</span></div>
-              <div className="dash-stat"><strong>{active}</strong><span>Upcoming</span></div>
+              <div className="dash-stat"><strong>{stats?.total ?? "—"}</strong><span>All reservations</span></div>
+              <div className="dash-stat"><strong>{stats?.upcoming ?? "—"}</strong><span>Upcoming</span></div>
             </div>
+            {failed && <p role="alert">Could not load booking counts. Reload to retry.</p>}
           </aside>
 
           <section className="dash-card">
@@ -110,7 +117,7 @@ function Profile() {
                       <input
                         id={name} name={name} type={type}
                         value={draft[name] || ""} onChange={handleChange}
-                        disabled={name === "email"}
+                        disabled={name === "email" || name === "username"}
                         aria-invalid={!!errors[name]}
                       />
                       {name === "email" && <span className="auth-hint">Email is your login and can't be changed.</span>}
