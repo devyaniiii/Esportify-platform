@@ -1,0 +1,14 @@
+.eb-flow .dash-header,.eb-flow .dash-actions,.eb-flow .event-card-top{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.eb-flow .dash-header,.eb-flow .event-card-top{justify-content:space-between}
+.eb-flow .dash-section,.eb-flow .dash-list,.eb-flow .booking-card{margin-top:20px}
+.eb-flow .event-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-top:16px}
+.eb-flow .event-card{display:grid;gap:10px;text-align:left;border:1px solid #475267;border-radius:14px;padding:18px;background:#151e2b;color:#eef3fb;cursor:pointer}
+.eb-flow .event-card-active{border-color:#ff9648;box-shadow:inset 0 0 0 1px #ff9648;background:#2a211e}
+.eb-flow select{display:block;width:100%;padding:12px;margin:8px 0;border:1px solid #46536b;background:#101723;color:#fff;border-radius:10px;font-size:16px}
+.eb-flow p{margin:14px 0}
+.eb-flow [role=alert]{color:#ffb7b7}
+.eb-flow [role=status]{color:#91e6cb}
+.eb-flow button:disabled{opacity:.62;cursor:not-allowed}
+.eb-flow :focus-visible{outline:3px solid #ffc08f;outline-offset:3px}
+.eb-flow .confirm-card{max-width:640px;margin:24px auto}
+.eb-flow .booking-card{flex-wrap:wrap;overflow-wrap:anywhere}

@@ -1,114 +1,66 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { getCurrentPlayer } from "../auth.js";
-import "../styles/auth.css";
+import { Link } from "react-router-dom";
+import BookingLayout from "./BookingLayout.jsx";
+import { actions, historyForTeams, problem, receiptUrl, closedReason } from "../services/bookingFlow.js";
 
-// Shown to a new user the first time they open this page, so the list isn't empty.
-// Delete this array (and the seeding below) if you want new users to start with nothing.
-const sampleBookings = [
-  { id: "ESP-1042", type: "Tournament", title: "Esportify Weekly Cup", date: "2 Nov 2026", time: "8:00 PM", slot: "#14", fee: "₹100", team: "Shadow Squad", status: "Confirmed" },
-  { id: "ESP-1038", type: "Scrim", title: "Evening Scrims, Erangel", date: "30 Oct 2026", time: "9:30 PM", slot: "#7", fee: "₹50", team: "Shadow Squad", status: "Confirmed" },
-  { id: "ESP-1019", type: "Tournament", title: "Pune Clash Season 2", date: "18 Oct 2026", time: "7:00 PM", slot: "#3", fee: "₹200", team: "Shadow Squad", status: "Completed" },
-];
-
-const filters = ["All", "Tournament", "Scrim"];
-
-function MyBookings() {
-  const [user] = useState(getCurrentPlayer);
-  const storageKey = user ? `esportify_bookings_${user.email}` : "";
-
-  const [bookings, setBookings] = useState(() => {
-    if (!user) return [];
-    const saved = localStorage.getItem(storageKey);
-    if (saved) return JSON.parse(saved);
-    localStorage.setItem(storageKey, JSON.stringify(sampleBookings));
-    return sampleBookings;
-  });
-  const [filter, setFilter] = useState("All");
-
-  if (!user) return <Navigate to="/player/login" replace />;
-
-  const visible = filter === "All" ? bookings : bookings.filter((b) => b.type === filter);
-
-  const cancelBooking = (id) => {
-    // TODO: call DELETE /api/bookings/{id} once the backend is ready
-    const next = bookings.map((b) => (b.id === id ? { ...b, status: "Cancelled" } : b));
-    setBookings(next);
-    localStorage.setItem(storageKey, JSON.stringify(next));
-  };
-
-  const badgeClass = (status) => {
-    if (status === "Confirmed") return "dash-badge dash-badge-green";
-    if (status === "Pending") return "dash-badge dash-badge-orange";
-    if (status === "Cancelled") return "dash-badge dash-badge-red";
-    return "dash-badge dash-badge-grey";
-  };
-
-  return (
-    <div className="dash-page">
-      <div className="dash-container">
-        <header className="dash-header">
-          <div>
-            <h1 className="dash-title">My bookings</h1>
-            <p className="dash-subtitle">Tournaments and scrims booked by {user.username}.</p>
-          </div>
-          <div className="dash-actions dash-actions-top">
-            <Link to="/player/dashboard" className="dash-btn dash-btn-ghost">Dashboard</Link>
-            <Link to="/profile" className="dash-btn dash-btn-ghost">My profile</Link>
-            <Link to="/team-registration" className="dash-btn">Book a slot</Link>
-          </div>
-        </header>
-
-        <div className="dash-filters" role="tablist" aria-label="Filter bookings">
-          {filters.map((f) => (
-            <button
-              key={f} type="button" role="tab" aria-selected={filter === f}
-              className={filter === f ? "dash-filter dash-filter-active" : "dash-filter"}
-              onClick={() => setFilter(f)}
-            >
-              {f === "All" ? "All" : f + "s"}
-            </button>
-          ))}
-        </div>
-
-        {visible.length === 0 ? (
-          <div className="dash-card dash-empty">
-            <h2 className="dash-card-title">No bookings here yet</h2>
-            <p className="dash-muted">Pick a scrim or tournament and book your first slot.</p>
-            <Link to="/team-registration" className="dash-btn">Book a slot</Link>
-          </div>
-        ) : (
-          <div className="dash-list">
-            {visible.map((b) => (
-              <article className="dash-card booking-card" key={b.id}>
-                <div className="booking-main">
-                  <div className="booking-top">
-                    <span className="dash-badge dash-badge-purple">{b.type}</span>
-                    <span className={badgeClass(b.status)}>{b.status}</span>
-                  </div>
-                  <h2 className="booking-title">{b.title}</h2>
-                  <p className="dash-muted">Booking {b.id} · {b.mode === "Solo" ? "Player" : "Team"} {b.team}</p>
-                </div>
-
-                <dl className="booking-meta">
-                  <div><dt>Date</dt><dd>{b.date}</dd></div>
-                  <div><dt>Time</dt><dd>{b.time}</dd></div>
-                  <div><dt>Slot</dt><dd>{b.slot}</dd></div>
-                  <div><dt>Total fee</dt><dd>{b.fee}</dd></div>
-                </dl>
-
-                {(b.status === "Confirmed" || b.status === "Pending") && (
-                  <button type="button" className="dash-btn dash-btn-danger dash-btn-small" onClick={() => cancelBooking(b.id)}>
-                    Cancel booking
-                  </button>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
+function History({ initial }) {
+  const [rows,setRows] = useState(initial);
+  const [filter,setFilter] = useState("all");
+  const [busy,setBusy] = useState("");
+  const [error,setError] = useState("");
+  const [notice,setNotice] = useState("");
+  const visible = rows.filter(b => filter === "all" || b.kind === filter);
+  async function cancel(b) {
+    if (busy || !window.confirm("Cancel " + b.title + " for " + b.team + "?")) return;
+    setBusy(b.key);
+    setError("");
+    setNotice("");
+    try {
+      const result = await actions[b.kind].cancel(b.id);
+      if (result.status !== "CANCELLED") throw new Error("Check status");
+      setRows(old => old.map(r => r.key === b.key ? {...r,status:result.status} : r));
+      setNotice(b.title + " cancelled for " + b.team + ".");
+    } catch(e) {
+      setError(problem(e) + " Refresh to check the current status.");
+    } finally {
+      setBusy("");
+    }
+  }
+  return <>
+    <div className="dash-actions">
+      {["all","scrim","tournament"].map(k => <button key={k} aria-pressed={filter === k}
+        className={"dash-btn" + (k === filter ? "" : " dash-btn-ghost")} onClick={() => setFilter(k)}>
+        {k === "all" ? "All" : actions[k].label}</button>)}
+      <Link to="/team-registration" className="dash-btn">Book a slot</Link>
     </div>
-  );
+    {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {!visible.length && <p>No bookings in this category.</p>}
+    <div className="dash-list">
+      {visible.map(b => {
+        const current = b.status === "CONFIRMED" || b.status === "REGISTERED";
+        const reason = b.event && closedReason(b.event);
+        const cancellable = current && b.event && (!reason || reason === "Full");
+        return <article className="dash-card booking-card" key={b.key}>
+          <div className="booking-main">
+            <div className="booking-top">
+              <span className="dash-badge dash-badge-purple">{actions[b.kind].label} · #{b.id}</span>
+              <span className={"dash-badge " + (current ? "dash-badge-green" : "dash-badge-red")}>{b.status}</span>
+            </div>
+            <h2 className="booking-title">{b.title}</h2>
+            <p>{b.team} · {b.event?.date} {b.event?.time}</p>
+          </div>
+          <div className="dash-actions">
+            <Link className="dash-btn dash-btn-ghost" to={receiptUrl(b.kind,b.id)}>Details</Link>
+            {cancellable && <button className="dash-btn dash-btn-danger" disabled={!!busy} onClick={() => cancel(b)}>
+              {busy === b.key ? "Cancelling…" : "Cancel"}</button>}
+          </div>
+        </article>;
+      })}
+    </div>
+  </>;
 }
 
-export default MyBookings;
+export default function MyBookings() {
+  return <BookingLayout title="My bookings" load={historyForTeams}>{rows => <History initial={rows}/>}</BookingLayout>;
+}
